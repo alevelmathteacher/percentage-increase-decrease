@@ -1,0 +1,1040 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Percentage Practice App</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- Load React and ReactDOM -->
+    <script src="https://unpkg.com/react@17/umd/react.development.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@17/umd/react-dom.development.js" crossorigin></script>
+    
+    <!-- Load Babel to transpile JSX in the browser -->
+    <script src="https://unpkg.com/babel-standalone@6/babel.min.js"></script>
+
+    <style>
+        /* A simple fallback for the font-sans */
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans", sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+    <!-- The root element where our React app will be mounted -->
+    <div id="root"></div>
+
+    <!-- Start of the React application code, transpiled by Babel -->
+    <script type="text/babel">
+        // Pull useState and useEffect from the global React object
+        const { useState, useEffect } = React;
+
+        // --- Reusable Toggle Switch Component ---
+        // A simple toggle switch component
+        function ToggleSwitch({ label, enabled, setEnabled }) {
+          return (
+            <label className="flex items-center justify-between cursor-pointer w-full">
+              <span className="text-gray-700">{label}</span>
+              <div
+                className={`relative w-12 h-6 transition-colors duration-200 ease-in-out ${
+                  enabled ? 'bg-blue-600' : 'bg-gray-300'
+                } rounded-full`}
+                onClick={() => setEnabled(!enabled)}
+              >
+                <span
+                  className={`absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition-transform duration-200 ease-in-out ${
+                    enabled ? 'transform translate-x-6' : ''
+                  }`}
+                ></span>
+              </div>
+            </label>
+          );
+        }
+
+        // --- NEW: Mode Selector Component ---
+        function ModeSelector({ mode, setMode }) {
+          const modes = [
+            { key: 'solution', label: 'Solution' },
+            { key: 'practice', label: 'Practice' },
+            { key: 'game', label: 'Game' },
+          ];
+
+          return (
+            <div>
+              <label className="block text-gray-700 mb-2">Mode</label>
+              <div className="flex rounded-lg shadow-sm">
+                {modes.map((m, index) => (
+                  <button
+                    key={m.key}
+                    onClick={() => setMode(m.key)}
+                    className={`flex-1 px-4 py-2 text-sm font-medium transition-colors ${
+                      mode === m.key
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-white text-gray-700 hover:bg-gray-50'
+                    } ${
+                      index === 0 ? 'rounded-l-lg' : ''
+                    } ${
+                      index === modes.length - 1 ? 'rounded-r-lg' : ''
+                    } border-t border-b border-gray-200 ${
+                      index > 0 ? 'border-l' : 'border-l border-r'
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          );
+        }
+
+
+        // --- Sidebar Component ---
+        // This component holds the menu and toggles
+        function Sidebar({
+          useNonCalcMethod,
+          setUseNonCalcMethod,
+          useDecimalMethod,
+          setUseDecimalMethod,
+          mode, // Replaced isGameMode
+          setMode, // Replaced setIsGameMode
+          difficulty, // NEW
+          setDifficulty, // NEW
+          onNewQuestions
+        }) {
+          return (
+            <div className="w-full md:w-64 lg:w-72 bg-white shadow-lg rounded-xl p-6 flex-shrink-0">
+              <h2 className="text-xl font-semibold text-gray-800 mb-6">Options</h2>
+              <nav className="space-y-6">
+                <ModeSelector mode={mode} setMode={setMode} />
+
+                <ToggleSwitch
+                  label="Higher Difficulty"
+                  enabled={difficulty === 'higher'}
+                  setEnabled={(val) => setDifficulty(val ? 'higher' : 'foundation')}
+                />
+
+                <div className="border-t pt-6 space-y-4">
+                  <ToggleSwitch
+                    label="Non-calculator method"
+                    enabled={useNonCalcMethod}
+                    setEnabled={setUseNonCalcMethod}
+                  />
+                  <ToggleSwitch
+                    label="Decimal multiplier"
+                    enabled={useDecimalMethod}
+                    setEnabled={setUseDecimalMethod}
+                  />
+                </div>
+              </nav>
+              
+              {/* New Questions Button */}
+              <div className="mt-8 border-t pt-6">
+                <button
+                  onClick={onNewQuestions}
+                  className="w-full bg-blue-600 text-white font-medium py-2 px-4 rounded-lg shadow-md transition-all duration-200 hover:bg-blue-700 hover:shadow-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50"
+                >
+                  New Questions
+                </button>
+              </div>
+            </div>
+          );
+        }
+
+        // --- Panel Component ---
+        // Now displays an answer if one is provided
+        // UPDATED: Added aspect-square and flex layout
+        function Panel({ children, bgColor = 'bg-white', borderColor = 'border-gray-200', onClick = () => {}, displayedAnswer }) {
+          return (
+            <div
+              className={`${bgColor} rounded-xl shadow-lg p-6 border ${borderColor} cursor-pointer transition-transform duration-200 hover:scale-[1.03] hover:shadow-xl aspect-square flex flex-col justify-center items-center text-center`}
+              onClick={onClick}
+            >
+              <div className="flex-grow flex items-center justify-center">
+                {children}
+              </div>
+              {displayedAnswer && (
+                <div className="mt-4 pt-4 border-t border-gray-200 w-full">
+                  <p className="text-2xl font-bold text-blue-600">
+                    Your Answer: {displayedAnswer}
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        // --- Modal Component ---
+        // A simple modal that overlays the screen
+        function Modal({ isOpen, onClose, children }) {
+          if (!isOpen) return null;
+
+          return (
+            // Backdrop
+            <div
+              className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4"
+              onClick={onClose}
+            >
+              {/* Modal Content */}
+              <div
+                className="bg-white rounded-xl shadow-2xl p-8 max-w-lg w-full"
+                onClick={(e) => e.stopPropagation()} // Prevent closing modal when clicking inside
+              >
+                {/* Close Button */}
+                <div className="flex justify-end">
+                  <button
+                    onClick={onClose}
+                    className="text-gray-500 hover:text-gray-800 text-3xl font-light"
+                  >
+                    &times;
+                  </button>
+                </div>
+                
+                {/* Content */}
+                <div className="mt-2">
+                  {children}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        // --- Solution Component for Modal (Now with Game Mode) ---
+        function SolutionModalContent({ solution, mode, onGameComplete, onPointScored, onHintUsed }) {
+          // Helper function to flatten steps for display-only mode
+          const flattenSteps = (steps) => {
+            return steps.map(step => 
+              step.parts.map(part => part.value || `${part.answer}`).join('')
+            );
+          };
+
+          // State for game/practice mode
+          const [userInputs, setUserInputs] = useState({});
+          const [inputStatuses, setInputStatuses] = useState({});
+          const [isAllCorrect, setIsAllCorrect] = useState(false);
+          // --- NEW: State for hint count ---
+          const [hintCount, setHintCount] = useState(0);
+
+          // Collect all expected answers for validation
+          const getAllAnswers = () => {
+            const answers = {};
+            solution.steps.forEach((step, s_idx) => {
+              step.parts.forEach((part, p_idx) => {
+                if (part.type === 'input') {
+                  answers[`step_${s_idx}_part_${p_idx}`] = part.answer;
+                }
+              });
+            });
+            answers['final_answer'] = solution.answer.value;
+            return answers;
+          };
+
+          const handleInputChange = (key, value, expectedAnswer) => {
+            const newInputs = { ...userInputs, [key]: value };
+            setUserInputs(newInputs);
+
+            if (value === expectedAnswer) {
+              // --- CORRECT ---
+              if (inputStatuses[key] !== 'correct' && mode === 'game') {
+                onPointScored(); // Add a point!
+              }
+              setInputStatuses(prev => ({ ...prev, [key]: 'correct' }));
+              
+              const allAnswers = getAllAnswers();
+              let allNowCorrect = true;
+              for (const k in allAnswers) {
+                if (newInputs[k] !== allAnswers[k]) {
+                  allNowCorrect = false;
+                  break;
+                }
+              }
+              setIsAllCorrect(allNowCorrect);
+
+            } else if (value.length > 0 && !expectedAnswer.startsWith(value)) {
+              // --- INCORRECT (and not on the way) ---
+              setInputStatuses(prev => ({ ...prev, [key]: 'shaking' }));
+              setTimeout(() => setInputStatuses(prev => ({ ...prev, [key]: 'incorrect' })), 500);
+              setIsAllCorrect(false);
+
+            } else {
+              // --- NEUTRAL (either empty or on the way) ---
+              setInputStatuses(prev => ({ ...prev, [key]: 'neutral' }));
+              setIsAllCorrect(false);
+            }
+          };
+
+          const getInputClass = (key) => {
+            const status = inputStatuses[key];
+            if (status === 'correct') {
+              return 'border-green-500';
+            }
+            if (status === 'shaking') {
+              return 'border-red-500 shake';
+            }
+            if (status === 'incorrect') {
+              return 'border-red-500';
+            }
+            return 'border-gray-400';
+          };
+
+          // --- UPDATED: Hint Handler ---
+          const showHint = (key, answer) => {
+            // --- NEW: Check hint count ---
+            if (hintCount >= 2) {
+                return; // Do nothing if 2 hints are already used
+            }
+            // --- NEW: Increment hint count ---
+            setHintCount(prevCount => prevCount + 1);
+
+            // Fill in the answer and mark it correct
+            handleInputChange(key, answer, answer);
+            
+            // Apply penalty only in game mode
+            if (mode === 'game') {
+              onHintUsed();
+            }
+          };
+
+          // --- Render Logic ---
+
+          if (mode === 'solution') {
+            // --- DISPLAY MODE (renamed from !isGameMode) ---
+            const displaySteps = flattenSteps(solution.steps);
+            return (
+              <div className="space-y-4">
+                <h3 className="text-2xl font-semibold text-gray-800">{solution.title}</h3>
+                <div className="space-y-2 text-gray-700 text-lg">
+                  {displaySteps.map((step, index) => (
+                    <p key={index}>{step}</p>
+                  ))}
+                </div>
+                <div className="pt-4 border-t border-gray-200 mt-4">
+                  <p className="text-xl font-bold text-blue-600">
+                    Final Answer: {solution.answer.prefix}{solution.answer.value}
+                  </p>
+                </div>
+              </div>
+            );
+          }
+
+          // --- GAME OR PRACTICE MODE ---
+          return (
+            <div className="space-y-4">
+              <h3 className="text-2xl font-semibold text-gray-800">{solution.title}</h3>
+              <div className="space-y-3 text-gray-700 text-lg">
+                {/* Render steps with inputs */}
+                {solution.steps.map((step, s_idx) => (
+                  <p key={s_idx} className="flex flex-wrap items-center justify-center">
+                    {step.parts.map((part, p_idx) => {
+                      const key = `step_${s_idx}_part_${p_idx}`;
+                      if (part.type === 'text') {
+                        return <span key={key} className="mr-1">{part.value}</span>;
+                      }
+                      if (part.type === 'input') {
+                        const isCorrect = inputStatuses[key] === 'correct';
+                        return (
+                          <React.Fragment key={key}>
+                            <input
+                              type="text"
+                              size={part.answer.length + 1}
+                              className={`inline-block border-b-2 mx-1 px-1 text-center text-lg font-medium ${getInputClass(key)}`}
+                              value={userInputs[key] || ''}
+                              onChange={(e) => handleInputChange(key, e.target.value.trim(), part.answer)}
+                              disabled={isAllCorrect || isCorrect}
+                            />
+                            {/* UPDATED: Hint Button (now checks hint count) */}
+                            {!isCorrect && !isAllCorrect && hintCount < 2 && (
+                              <button 
+                                onClick={() => showHint(key, part.answer)}
+                                className="text-xs text-blue-500 hover:underline ml-1"
+                                title={mode === 'game' ? "Show answer (-10s penalty)" : "Show answer"}
+                              >
+                                Hint?
+                              </button>
+                            )}
+                          </React.Fragment>
+                        );
+                      }
+                      return null;
+                    })}
+                  </p>
+                ))}
+              </div>
+              
+              {/* Render final answer input */}
+              <div className="pt-4 border-t border-gray-200 mt-4">
+                <p className="text-xl font-bold text-blue-600 flex items-center justify-center">
+                  Final Answer: {solution.answer.prefix}
+                  <input
+                    type="text"
+                    size={solution.answer.value.length + 1}
+                    className={`inline-block border-b-2 mx-1 px-1 text-center text-lg font-bold ${getInputClass('final_answer')}`}
+                    value={userInputs['final_answer'] || ''}
+                    onChange={(e) => handleInputChange('final_answer', e.target.value.trim(), solution.answer.value)}
+                    disabled={isAllCorrect || inputStatuses['final_answer'] === 'correct'}
+                  />
+                  {/* --- REMOVED: Hint Button for final answer --- */}
+                </p>
+              </div>
+              
+              {/* "All Correct" Message and Done Button */}
+              {isAllCorrect && (
+                <div className="text-center p-4 bg-green-50 rounded-lg">
+                  <span className="text-4xl text-green-500">✓</span>
+                  <p className="text-xl font-semibold text-green-600">All Correct!</p>
+                  <button
+                    onClick={() => onGameComplete(solution.answer.prefix + userInputs['final_answer'])}
+                    className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg font-medium transition-transform hover:scale-105"
+                  >
+                    Done
+                  </button>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+
+        // Helper function to get panel color classes based on type
+        const getPanelColorClass = (type) => {
+          if (type === 'increase') {
+            return {
+              bgColor: 'bg-green-50',
+              borderColor: 'border-green-300'
+            };
+          } else if (type === 'decrease') {
+            return {
+              bgColor: 'bg-red-50',
+              borderColor: 'border-red-300'
+            };
+          }
+          return {
+            bgColor: 'bg-gray-50',
+            borderColor: 'border-gray-200'
+          };
+        };
+
+        // Component to inject CSS animations
+        const StyleTag = () => (
+          <style>{`
+            @keyframes shake {
+              10%, 90% { transform: translateX(-1px); }
+              20%, 80% { transform: translateX(2px); }
+              30%, 50%, 70% { transform: translateX(-4px); }
+              40%, 60% { transform: translateX(4px); }
+            }
+            .shake {
+              animation: shake 0.5s cubic-bezier(.36,.07,.19,.97) both;
+            }
+          `}</style>
+        );
+
+        // --- Game HUD Component ---
+        function GameHUD({ timer, points }) {
+          // Helper to format time as MM:SS
+          const formatTime = (totalSeconds) => {
+            const minutes = Math.floor(totalSeconds / 60);
+            const seconds = totalSeconds % 60;
+            return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+          };
+
+          return (
+            <div className="fixed top-4 left-1/2 -translate-x-1/2 bg-white shadow-xl rounded-lg p-4 z-40 flex space-x-6 border-2 border-blue-500">
+              <div className="text-center">
+                <div className="text-xs font-semibold text-gray-500 uppercase">Timer</div>
+                <div className={`text-2xl font-bold ${timer <= 10 ? 'text-red-600' : 'text-blue-600'}`}>
+                  {formatTime(timer)}
+                </div>
+              </div>
+              <div className="border-l border-gray-300"></div>
+              <div className="text-center">
+                <div className="text-xs font-semibold text-gray-500 uppercase">Score</div>
+                <div className="text-2xl font-bold text-green-600">{points}</div>
+              </div>
+            </div>
+          );
+        }
+
+
+        // --- Question Bank ---
+        const QUESTION_BANK = [
+          // --- FOUNDATION QUESTIONS ---
+          {
+            id: 1,
+            difficulty: 'foundation',
+            type: 'increase',
+            text: "Increase £240 by 15%",
+            solution: { // Non-Calc
+              title: "Increase £240 by 15% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '15% = 10% + 5%' }] },
+                { parts: [{ type: 'text', value: '10% of £240 is ' }, { type: 'input', answer: '24' }] },
+                { parts: [{ type: 'text', value: '5% is half of 10%, which is ' }, { type: 'input', answer: '12' }] },
+                { parts: [{ type: 'text', value: '15% is ' }, { type: 'input', answer: '24' }, { type: 'text', value: ' + ' }, { type: 'input', answer: '12' }, { type: 'text', value: ' = ' }, { type: 'input', answer: '36' }] },
+                { parts: [{ type: 'text', value: 'Increase means we add: £240 + £' }, { type: 'input', answer: '36' }] },
+              ],
+              answer: { prefix: '£', value: '276' }
+            },
+            solutionDecimal: {
+              title: "Increase £240 by 15% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Increase of 15% = 100% + 15% = ' }, { type: 'input', answer: '115' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '115% as a decimal is ' }, { type: 'input', answer: '1.15' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '240' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '1.15' }] },
+              ],
+              answer: { prefix: '£', value: '276' }
+            }
+          },
+          {
+            id: 2,
+            difficulty: 'foundation',
+            type: 'decrease',
+            text: "Decrease £80 by 25%",
+            solution: {
+              title: "Decrease £80 by 25% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '25% is a quarter. 1/4 of £80 is ' }, { type: 'input', answer: '20' }] },
+                { parts: [{ type: 'text', value: 'Decrease means we subtract: £80 - £' }, { type: 'input', answer: '20' }] },
+              ],
+              answer: { prefix: '£', value: '60' }
+            },
+            solutionDecimal: {
+              title: "Decrease £80 by 25% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Decrease of 25% = 100% - 25% = ' }, { type: 'input', answer: '75' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '75% as a decimal is ' }, { type: 'input', answer: '0.75' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '80' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '0.75' }] },
+              ],
+              answer: { prefix: '£', value: '60' }
+            }
+          },
+          {
+            id: 3,
+            difficulty: 'foundation',
+            type: 'increase',
+            text: "Increase £500 by 5%",
+            solution: {
+              title: "Increase £500 by 5% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £500 is ' }, { type: 'input', answer: '50' }] },
+                { parts: [{ type: 'text', value: '5% is half of 10%, which is ' }, { type: 'input', answer: '25' }] },
+                { parts: [{ type: 'text', value: 'Increase means we add: £500 + £' }, { type: 'input', answer: '25' }] },
+              ],
+              answer: { prefix: '£', value: '525' }
+            },
+            solutionDecimal: {
+              title: "Increase £500 by 5% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Increase of 5% = 100% + 5% = ' }, { type: 'input', answer: '105' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '105% as a decimal is ' }, { type: 'input', answer: '1.05' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '500' }, { type: 'text', 'value': ' × ' }, { type: 'input', answer: '1.05' }] },
+              ],
+              answer: { prefix: '£', value: '525' }
+            }
+          },
+          {
+            id: 4,
+            difficulty: 'foundation',
+            type: 'decrease',
+            text: "Decrease £120 by 30%",
+            solution: {
+              title: "Decrease £120 by 30% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £120 is ' }, { type: 'input', answer: '12' }] },
+                { parts: [{ type: 'text', value: '30% is 3 times 10%: 3 x ' }, { type: 'input', answer: '12' }, { type: 'text', value: ' = ' }, { type: 'input', answer: '36' }] },
+                { parts: [{ type: 'text', value: 'Decrease means we subtract: £120 - £' }, { type: 'input', answer: '36' }] },
+              ],
+              answer: { prefix: '£', value: '84' }
+            },
+            solutionDecimal: {
+              title: "Decrease £120 by 30% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Decrease of 30% = 100% - 30% = ' }, { type: 'input', answer: '70' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '70% as a decimal is ' }, { type: 'input', answer: '0.7' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '120' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '0.7' }] },
+              ],
+              answer: { prefix: '£', value: '84' }
+            }
+          },
+          {
+            id: 5,
+            difficulty: 'foundation',
+            type: 'increase',
+            text: "Increase £150 by 40%",
+            solution: { 
+              title: "Increase £150 by 40% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £150 is ' }, { type: 'input', answer: '15' }] },
+                { parts: [{ type: 'text', value: '40% is 4 times 10%: 4 x ' }, { type: 'input', answer: '15' }, { type: 'text', value: ' = ' }, { type: 'input', answer: '60' }] },
+                { parts: [{ type: 'text', value: 'Increase means we add: £150 + £' }, { type: 'input', answer: '60' }] },
+              ],
+              answer: { prefix: '£', value: '210' }
+            },
+            solutionDecimal: {
+              title: "Increase £150 by 40% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Increase of 40% = 100% + 40% = ' }, { type: 'input', answer: '140' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '140% as a decimal is ' }, { type: 'input', answer: '1.4' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '150' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '1.4' }] },
+              ],
+              answer: { prefix: '£', value: '210' }
+            }
+          },
+          {
+            id: 6,
+            difficulty: 'foundation',
+            type: 'decrease',
+            text: "Decrease £250 by 10%",
+            solution: {
+              title: "Decrease £250 by 10% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £250 is ' }, { type: 'input', answer: '25' }] },
+                { parts: [{ type: 'text', value: 'Decrease means we subtract: £250 - £' }, { type: 'input', answer: '25' }] },
+              ],
+              answer: { prefix: '£', value: '225' }
+            },
+            solutionDecimal: {
+              title: "Decrease £250 by 10% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Decrease of 10% = 100% - 10% = ' }, { type: 'input', answer: '90' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '90% as a decimal is ' }, { type: 'input', answer: '0.9' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '250' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '0.9' }] },
+              ],
+              answer: { prefix: '£', value: '225' }
+            }
+          },
+          {
+            id: 7,
+            difficulty: 'foundation',
+            type: 'increase',
+            text: "Increase £90 by 50%",
+            solution: {
+              title: "Increase £90 by 50% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '50% is half.' }] },
+                { parts: [{ type: 'text', value: 'Half of £90 is ' }, { type: 'input', answer: '45' }] },
+                { parts: [{ type: 'text', value: 'Increase means we add: £90 + £' }, { type: 'input', answer: '45' }] },
+              ],
+              answer: { prefix: '£', value: '135' }
+            },
+            solutionDecimal: {
+              title: "Increase £90 by 50% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Increase of 50% = 100% + 50% = ' }, { type: 'input', answer: '150' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '150% as a decimal is ' }, { type: 'input', answer: '1.5' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '90' }, { type: 'text', 'value': ' × ' }, { type: 'input', answer: '1.5' }] },
+              ],
+              answer: { prefix: '£', value: '135' }
+            }
+          },
+          {
+            id: 8,
+            difficulty: 'foundation',
+            type: 'decrease',
+            text: "Decrease £400 by 3%",
+            solution: {
+              title: "Decrease £400 by 3% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '1% of £400 is ' }, { type: 'input', answer: '4' }] },
+                { parts: [{ type: 'text', value: '3% is 3 times 1%: 3 x ' }, { type: 'input', answer: '4' }, { type: 'text', value: ' = ' }, { type: 'input', answer: '12' }] },
+                { parts: [{ type: 'text', value: 'Decrease means we subtract: £400 - £' }, { type: 'input', answer: '12' }] },
+              ],
+              answer: { prefix: '£', value: '388' }
+            },
+            solutionDecimal: {
+              title: "Decrease £400 by 3% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Decrease of 3% = 100% - 3% = ' }, { type: 'input', answer: '97' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '97% as a decimal is ' }, { type: 'input', answer: '0.97' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '400' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '0.97' }] },
+              ],
+              answer: { prefix: '£', value: '388' }
+            }
+          },
+          
+          // --- UPDATED: HIGHER QUESTIONS (More complex Increase/Decrease) ---
+          {
+            id: 9,
+            difficulty: 'higher',
+            type: 'increase',
+            text: "Increase £160 by 12.5%",
+            solution: { 
+              title: "Increase £160 by 12.5% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '12.5% is 1/8. 1/8 of £160 is ' }, { type: 'input', answer: '20' }] },
+                { parts: [{ type: 'text', value: 'Increase means we add: £160 + £' }, { type: 'input', answer: '20' }] },
+              ],
+              answer: { prefix: '£', value: '180' }
+            },
+            solutionDecimal: {
+              title: "Increase £160 by 12.5% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Increase of 12.5% = 100% + 12.5% = ' }, { type: 'input', answer: '112.5' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '112.5% as a decimal is ' }, { type: 'input', answer: '1.125' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '160' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '1.125' }] },
+              ],
+              answer: { prefix: '£', value: '180' }
+            }
+          },
+          {
+            id: 10,
+            difficulty: 'higher',
+            type: 'decrease',
+            text: "Decrease £320 by 17.5%",
+            solution: { 
+              title: "Decrease £320 by 17.5% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £320 is ' }, { type: 'input', answer: '32' }] },
+                { parts: [{ type: 'text', value: '5% of £320 is ' }, { type: 'input', answer: '16' }] },
+                { parts: [{ type: 'text', value: '2.5% of £320 is ' }, { type: 'input', answer: '8' }] },
+                { parts: [{ type: 'text', value: '17.5% = 32 + 16 + 8 = ' }, { type: 'input', answer: '56' }] },
+                { parts: [{ type: 'text', value: 'Decrease means we subtract: £320 - £' }, { type: 'input', answer: '56' }] },
+              ],
+              answer: { prefix: '£', value: '264' }
+            },
+            solutionDecimal: {
+              title: "Decrease £320 by 17.5% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Decrease of 17.5% = 100% - 17.5% = ' }, { type: 'input', answer: '82.5' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '82.5% as a decimal is ' }, { type: 'input', answer: '0.825' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '320' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '0.825' }] },
+              ],
+              answer: { prefix: '£', value: '264' }
+            }
+          },
+          {
+            id: 11,
+            difficulty: 'higher',
+            type: 'increase',
+            text: "Increase £450 by 2.5%",
+            solution: { 
+              title: "Increase £450 by 2.5% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £450 is ' }, { type: 'input', answer: '45' }] },
+                { parts: [{ type: 'text', value: '5% of £450 is ' }, { type: 'input', answer: '22.50' }] },
+                { parts: [{ type: 'text', value: '2.5% of £450 is ' }, { type: 'input', answer: '11.25' }] },
+                { parts: [{ type: 'text', value: 'Increase means we add: £450 + £' }, { type: 'input', answer: '11.25' }] },
+              ],
+              answer: { prefix: '£', value: '461.25' }
+            },
+            solutionDecimal: {
+              title: "Increase £450 by 2.5% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Increase of 2.5% = 100% + 2.5% = ' }, { type: 'input', answer: '102.5' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '102.5% as a decimal is ' }, { type: 'input', answer: '1.025' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '450' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '1.025' }] },
+              ],
+              answer: { prefix: '£', value: '461.25' }
+            }
+          },
+          {
+            id: 12,
+            difficulty: 'higher',
+            type: 'decrease',
+            text: "Decrease £280 by 35%",
+            solution: { 
+              title: "Decrease £280 by 35% (Non-Calc)",
+              steps: [
+                { parts: [{ type: 'text', value: '10% of £280 is ' }, { type: 'input', answer: '28' }] },
+                { parts: [{ type: 'text', value: '30% = 3 × 28 = ' }, { type: 'input', answer: '84' }] },
+                { parts: [{ type: 'text', value: '5% = 28 ÷ 2 = ' }, { type: 'input', answer: '14' }] },
+                { parts: [{ type: 'text', value: '35% = 84 + 14 = ' }, { type: 'input', answer: '98' }] },
+                { parts: [{ type: 'text', value: 'Decrease means we subtract: £280 - £' }, { type: 'input', answer: '98' }] },
+              ],
+              answer: { prefix: '£', value: '182' }
+            },
+            solutionDecimal: {
+              title: "Decrease £280 by 35% (Decimal)",
+              steps: [
+                { parts: [{ type: 'text', value: 'Decrease of 35% = 100% - 35% = ' }, { type: 'input', answer: '65' }, { type: 'text', value: '%' }] },
+                { parts: [{ type: 'text', value: '65% as a decimal is ' }, { type: 'input', answer: '0.65' }] },
+                { parts: [{ type: 'text', value: '£' }, { type: 'input', answer: '280' }, { type: 'text', value: ' × ' }, { type: 'input', answer: '0.65' }] },
+              ],
+              answer: { prefix: '£', value: '182' }
+            }
+          },
+        ];
+
+        // Helper function to get random questions
+        const getRandomQuestions = (bank, num, difficulty) => {
+          const filteredBank = bank.filter(q => q.difficulty === difficulty);
+          const shuffled = [...filteredBank].sort(() => 0.5 - Math.random());
+          return shuffled.slice(0, num);
+        };
+
+
+        // --- Main Application Component ---
+        function App() {
+          const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+          const [isModalOpen, setIsModalOpen] = useState(false);
+          const [modalContent, setModalContent] = useState(null);
+
+          // State for calculation method
+          const [useNonCalcMethod, setUseNonCalcMethod] = useState(true);
+          const [useDecimalMethod, setUseDecimalMethod] = useState(false);
+          
+          // --- REFACTORED: Mode and Difficulty State ---
+          const [mode, setMode] = useState('solution'); // 'solution', 'practice', 'game'
+          const [difficulty, setDifficulty] = useState('foundation'); // 'foundation', 'higher'
+          
+          // State to store completed answers
+          const [panelAnswers, setPanelAnswers] = useState({});
+          
+          // Initialize state with 4 random questions on first load
+          const [currentQuestions, setCurrentQuestions] = useState(() => getRandomQuestions(QUESTION_BANK, 4, 'foundation'));
+
+          // --- State for Game Mode ---
+          const [showGameRulesModal, setShowGameRulesModal] = useState(false);
+          const [timer, setTimer] = useState(120); // 2 minutes
+          const [isTimerActive, setIsTimerActive] = useState(false);
+          const [points, setPoints] = useState(0);
+          const [isTimesUpModalOpen, setIsTimesUpModalOpen] = useState(false);
+          const [finalScore, setFinalScore] = useState(0); 
+          
+          // --- Effect for Timer ---
+          useEffect(() => {
+            let intervalId;
+            if (isTimerActive && mode === 'game') { // Only run timer in game mode
+              intervalId = setInterval(() => {
+                setTimer(prevTimer => {
+                  if (prevTimer <= 1) { 
+                    clearInterval(intervalId);
+                    setIsTimerActive(false); 
+                    setMode('solution'); // End game mode
+                    setFinalScore(points); 
+                    setIsTimesUpModalOpen(true); 
+                    return 0;
+                  }
+                  return prevTimer - 1; 
+                });
+              }, 1000);
+            }
+            // Clear interval on cleanup
+            return () => clearInterval(intervalId);
+          }, [isTimerActive, mode, points]); // Added mode and points
+
+
+          // Handler to ensure toggles are mutually exclusive
+          const setNonCalc = (val) => {
+            setUseNonCalcMethod(val);
+            if (val) setUseDecimalMethod(false);
+            if (!val && !useDecimalMethod) setUseDecimalMethod(true);
+          }
+          
+          const setDecimal = (val) => {
+            setUseDecimalMethod(val);
+            if (val) setUseNonCalcMethod(false);
+            if (!val && !useNonCalcMethod) setUseNonCalcMethod(true);
+          }
+          
+          // --- NEW: Handler for Mode Change ---
+          const handleSetMode = (newMode) => {
+            setMode(newMode);
+            if (newMode === 'game') {
+              // Toggling ON Game
+              setShowGameRulesModal(true);
+              setIsTimerActive(false); 
+              setTimer(120);
+              setPoints(0); 
+              setPanelAnswers({});
+            } else {
+              // Toggling OFF Game (to Practice or Solution)
+              setIsTimerActive(false); 
+              setPanelAnswers({});
+            }
+          };
+
+          // --- NEW: Handler for Difficulty Change ---
+          const handleSetDifficulty = (newDifficulty) => {
+            setDifficulty(newDifficulty);
+            handleNewQuestions(newDifficulty); // Pass new difficulty to load new questions
+          };
+          
+          // --- Handler to close rules and start game ---
+          const handleCloseRulesModal = () => {
+            setShowGameRulesModal(false);
+            setIsTimerActive(true); // Start the timer!
+          };
+          
+          // --- Handler to increment points ---
+          const handlePointScored = () => {
+            setPoints(prevPoints => prevPoints + 1);
+          };
+          
+          // --- NEW: Handler for Hint Used (Time Penalty) ---
+          const handleHintUsed = () => {
+            setTimer(prevTimer => Math.max(0, prevTimer - 10)); // Subtract 10s, min 0
+          };
+          
+          // --- UPDATED: Handler for new questions button ---
+          const handleNewQuestions = (currentDifficulty = difficulty) => {
+            setCurrentQuestions(getRandomQuestions(QUESTION_BANK, 4, currentDifficulty));
+            setPanelAnswers({});
+            
+            if (mode === 'game') {
+              setIsTimerActive(false);
+              setTimer(120);
+              setPoints(0);
+              setIsTimerActive(true);
+            }
+          };
+
+          // Function to open the modal with specific content
+          const openModal = (panel) => {
+            const solutionToShow = useDecimalMethod ? panel.solutionDecimal : panel.solution;
+            
+            setModalContent(
+              <SolutionModalContent 
+                solution={solutionToShow} 
+                mode={mode}
+                onGameComplete={(answer) => {
+                  setPanelAnswers(prev => ({ ...prev, [panel.id]: answer }));
+                  closeModal();
+                }}
+                onPointScored={handlePointScored}
+                onHintUsed={handleHintUsed} // NEW: Pass hint handler
+              />
+            );
+            setIsModalOpen(true);
+          };
+
+          // Function to close the modal
+          const closeModal = () => {
+            setIsModalOpen(false);
+            setModalContent(null);
+          };
+
+          return (
+            <div className="min-h-screen bg-gray-100 p-4 md:p-8 pt-24 font-sans relative overflow-x-hidden">
+              <StyleTag />
+              
+              {/* Show HUD only in game mode */}
+              {mode === 'game' && <GameHUD timer={timer} points={points} />}
+              
+              {!isSidebarOpen && (
+                <div 
+                  className="fixed top-0 right-0 bottom-0 w-8 bg-transparent z-30"
+                  onMouseEnter={() => setIsSidebarOpen(true)}
+                ></div>
+              )}
+              
+              <header className="max-w-screen-xl mx-auto mb-8">
+                <h1 className="text-4xl font-bold text-gray-800 text-center">
+                  Percentage Increase/Decrease
+                </h1>
+              </header>
+
+              {/* Main Content Area (4 Panels) */}
+              <div className="max-w-screen-lg mx-auto">
+                <main className="flex-grow">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {currentQuestions.map((panel) => {
+                      const { bgColor, borderColor } = getPanelColorClass(panel.type);
+                      return (
+                        <Panel
+                          key={panel.id}
+                          bgColor={bgColor}
+                          borderColor={borderColor}
+                          onClick={() => openModal(panel)}
+                          displayedAnswer={panelAnswers[panel.id]}
+                        >
+                          <p className="text-gray-700 text-2xl">{panel.text}</p>
+                        </Panel>
+                      );
+                    })}
+                  </div>
+                </main>
+              </div>
+
+              {/* Sidebar Wrapper */}
+              <div 
+                className={`fixed top-0 right-0 h-full z-40 transition-transform duration-300 ease-in-out ${
+                  isSidebarOpen ? 'transform translate-x-0' : 'transform translate-x-full'
+                }`}
+                onMouseLeave={() => setIsSidebarOpen(false)}
+              >
+                <div className="p-4 md:p-0 h-full">
+                  <Sidebar
+                    useNonCalcMethod={useNonCalcMethod}
+                    setUseNonCalcMethod={setNonCalc}
+                    useDecimalMethod={useDecimalMethod}
+                    setUseDecimalMethod={setDecimal}
+                    mode={mode}
+                    setMode={handleSetMode}
+                    difficulty={difficulty}
+                    setDifficulty={handleSetDifficulty}
+                    onNewQuestions={() => handleNewQuestions(difficulty)}
+                  />
+                </div>
+              </div>
+
+              {/* Modal Component (for questions) */}
+              <Modal isOpen={isModalOpen} onClose={closeModal}>
+                {modalContent}
+              </Modal>
+              
+              {/* Game Rules Modal */}
+              <Modal isOpen={showGameRulesModal} onClose={handleCloseRulesModal}>
+                <div className="text-center space-y-4">
+                  <h2 className="text-2xl font-bold text-blue-600">Game Mode!</h2>
+                  <p className="text-gray-700">Here's how to play:</p>
+                  <ul className="text-left list-disc list-inside space-y-2 text-gray-600">
+                    <li>A <strong>2-minute timer</strong> will start as soon as you close this window.</li>
+                    <li>Fill in the blanks for each step of the solution.</li>
+                    <li>You get <strong>1 point</strong> for every correct box you fill.</li>
+                    <li>Using a <strong>Hint</strong> costs <strong>10 seconds</strong>!</li>
+                    <li>Try to get all 4 questions right before time runs out.</li>
+                  </ul>
+                  <button
+                    onClick={handleCloseRulesModal}
+                    className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg font-medium transition-transform hover:scale-105"
+                  >
+                    Start!
+                  </button>
+                </div>
+              </Modal>
+
+              {/* Time's Up Modal */}
+              <Modal isOpen={isTimesUpModalOpen} onClose={() => setIsTimesUpModalOpen(false)}>
+                <div className="text-center space-y-4">
+                  <h2 className="text-3xl font-bold text-red-600">Time's Up!</h2>
+                  <p className="text-xl text-gray-700">
+                    Your final score: <strong className="text-green-600">{finalScore}</strong>
+                  </p>
+                  <button
+                    onClick={() => setIsTimesUpModalOpen(false)}
+                    className="mt-4 bg-blue-600 text-white px-6 py-2 rounded-lg font-medium transition-transform hover:scale-105"
+                  >
+                    OK
+                  </button>
+                </div>
+              </Modal>
+
+              {/* NEW: Footer */}
+              <footer className="text-center text-gray-500 text-sm py-8">
+                © 2025 | A project by{' '}
+                <a 
+                  href="https://twitter.com/alvlmathteacher" 
+                  target="_blank" 
+                  rel="noopener noreferrer" 
+                  className="text-blue-600 hover:underline"
+                >
+                  alvlmathteacher
+                </a>
+              </footer>
+            </div>
+          );
+        }
+
+        // --- Render the App ---
+        // Mounts the <App /> component into the <div id="root"></div>
+        ReactDOM.render(
+          <React.StrictMode>
+            <App />
+          </React.StrictMode>,
+          document.getElementById('root')
+        );
+
+    </script>
+</body>
+</html>
